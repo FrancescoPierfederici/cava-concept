@@ -7,12 +7,16 @@ galleria scavata nella parete → sala sotterranea a pilastri con 3 sculture →
 Brief generale dei gusti di Fra: ../prossimo-sito/BRIEF.md
 
 ## Stato
-- [x] v2 (2026-12-02): percorso lungo il doppio. Canalone di ~350 m con gola stretta e 2 monoliti,
-      luce in controluce, galleria di 60 m con costole luminose, sala di 145 m con 5 sculture
-      (figura torta, anello, blocco spaccato, totem, "non finito") e blocchi a riposo lungo le pareti.
-- [x] Testi: fermi a schermo (sticky) mentre la camera vola, alone morbido dietro, sfumano prima del successivo.
-      Lo scroll è agganciato alle sezioni (data-t in index.html = punto del percorso). Verificato con test
-      automatico: zero sovrapposizioni tra testi e con il contatore, desktop 1440 e telefono 390.
+- [x] v2: percorso lungo (canalone ~350 m, gola, monoliti, galleria 60 m, sala 145 m).
+- [x] v3 (2026-12-02, richieste di Fra): pietra realistica con texture fotografiche Poly Haven CC0
+      (marble_rock_01 sui blocchi, marble_cliff_05 a terra) proiettate in triplanar (js/stone.js) +
+      blocchi deformati per togliere l'effetto "Blender". Statue vere scansionate (statua gotica,
+      testa di leone, cavallo rampante, busto finale che emerge dal blocco grezzo) vestite di marmo.
+      Licenze in assets/LICENZE.md.
+- [x] Testi: visibili SOLO mentre sono fermi (sticky), legati allo scroll in entrambi i sensi.
+      Contatore in alto al centro. Test automatico severo (ogni parola visibile contro ogni altra, logo e
+      contatore inclusi) su 1920x1080, 1440x900, 1280x650, 390x844, in giù e in su, anche veloce: 0 sovrapposizioni.
+- [x] Refresh: riparte sempre dall'alto; la scritta del caricamento è allineata a quella vera (niente salto).
 - [ ] Da far vedere a Fra
 
 ## Decisioni aperte

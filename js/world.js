@@ -2,9 +2,10 @@
 // galleria profonda, grande sala sotterranea a pilastri con le sculture.
 // Tutto generato dal codice.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { marble } from './marble.js';
+import { stone as stoneMat, tex } from './stone.js';
 
 // ---------- utilità ----------
 function rng(seed) {
@@ -31,12 +32,15 @@ export const FACE_Z = -270;           // parete con la galleria
 const FACE_D = 60;                    // lunghezza della galleria
 const HALL = { z0: FACE_Z - FACE_D, z1: -475, x: 70, h: 34 };
 
-export function buildWorld(scene, { mobile }) {
+export async function buildWorld(scene, { mobile, manager }) {
   const R = rng(1621);
   const world = new THREE.Group();
   scene.add(world);
 
-  const stone = marble({ base: 0xe4e1db, vein: 0x4a4844, scale: 0.03, roughness: 0.72, envMapIntensity: 0.9 });
+  const T = (n) => tex(`assets/tex/${n}.webp`, manager);
+  const rockDiff = T('marble_rock_01_diff'), rockNor = T('marble_rock_01_nor_gl'), rockRough = T('marble_rock_01_rough');
+  const cliffDiff = T('marble_cliff_05_diff'), cliffNor = T('marble_cliff_05_nor_gl');
+  const stone = stoneMat({ diff: rockDiff, nor: rockNor, rough: rockRough, scale: 0.075, disp: 1.1, roughness: 0.9, bright: 1.75, lift: 0.42, envMapIntensity: 0.9 });
   const blocks = [];
   const add = (x, y, z, w, h, d, rotY = 0) => blocks.push({ x, y, z, w, h, d, rotY, tint: 0.86 + R() * 0.16 });
 
@@ -120,7 +124,7 @@ export function buildWorld(scene, { mobile }) {
   }
 
   // Instanced mesh unica per tutti i blocchi
-  const geo = new RoundedBoxGeometry(1, 1, 1, 2, 0.035);
+  const geo = mobile ? new THREE.BoxGeometry(1, 1, 1, 4, 3, 4) : new THREE.BoxGeometry(1, 1, 1, 8, 6, 8);
   const inst = new THREE.InstancedMesh(geo, stone, blocks.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), v3 = new THREE.Vector3(), s3v = new THREE.Vector3();
   blocks.forEach((b, i) => {
@@ -133,7 +137,7 @@ export function buildWorld(scene, { mobile }) {
   world.add(inst);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(700, 900),
-    marble({ base: 0xc6c3bd, vein: 0x5a5854, scale: 0.08, roughness: 0.85, veins: 0.5, envMapIntensity: 0.7 }));
+    stoneMat({ diff: cliffDiff, nor: cliffNor, rough: rockRough, scale: 0.06, roughness: 0.95, bright: 1.4, lift: 0.3, envMapIntensity: 0.6 }));
   floor.rotation.x = -Math.PI / 2; floor.position.z = -200; floor.receiveShadow = true;
   world.add(floor);
 
@@ -153,81 +157,64 @@ export function buildWorld(scene, { mobile }) {
   ribs.count = ri;
   world.add(ribs);
 
-  // ---------- sculture ----------
-  const polished = marble({ base: 0xf2f0eb, vein: 0x3e3c39, scale: 0.55, roughness: 0.22, envMapIntensity: 1.2, local: true });
-  const rough = marble({ base: 0xd9d6d0, vein: 0x4c4a46, scale: 0.35, roughness: 0.9, envMapIntensity: 0.8, local: true });
-  const plinthMat = marble({ base: 0x2a2928, vein: 0x8a8781, scale: 0.4, roughness: 0.5, veins: 0.6, local: true });
+  // ---------- sculture: statue vere scansionate (Poly Haven, CC0) vestite di marmo ----------
   const sculptures = new THREE.Group();
   world.add(sculptures);
-  const DET = mobile ? 24 : 48;
+  const polishedFor = (normalMap) => {
+    const m = marble({ base: 0xefede8, vein: 0x4a4845, scale: 1.6, roughness: 0.3, veins: 0.55, envMapIntensity: 1.1 });
+    if (normalMap) { m.normalMap = normalMap; m.normalScale.set(1, 1); }
+    return m;
+  };
+  const roughStone = stoneMat({ diff: rockDiff, nor: rockNor, rough: rockRough, scale: 0.35, disp: 0.12, roughness: 0.95, bright: 1.45 });
+  const plinthStone = stoneMat({ diff: cliffDiff, nor: cliffNor, rough: rockRough, scale: 0.4, disp: 0.05, roughness: 0.8, bright: 0.55, desat: 0.95 });
+  const plinth = (x, z, w, h) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w, 6, 4, 6), plinthStone);
+    m.position.set(x, h / 2, z); m.castShadow = m.receiveShadow = true; sculptures.add(m);
+    return h;
+  };
 
-  function blob(r, det, { amp = 0.25, freq = 1.4, seed = 0, sx = 1, sy = 1, sz = 1, twist = 0 } = {}) {
-    let g = new THREE.IcosahedronGeometry(r, det);
-    g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
-    const p = g.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).normalize();
-      const d = 1 + amp * (fbm3(v.x * freq + seed, v.y * freq + seed, v.z * freq - seed) - 0.5) * 2;
-      v.multiplyScalar(r * d); v.x *= sx; v.y *= sy; v.z *= sz;
-      if (twist) { const a = v.y * twist, cs = Math.cos(a), sn = Math.sin(a); const x = v.x * cs - v.z * sn; v.z = v.x * sn + v.z * cs; v.x = x; }
-      p.setXYZ(i, v.x, v.y, v.z);
-    }
-    g.computeVertexNormals();
-    return g;
+  const gltf = new GLTFLoader(manager);
+  const loadStatue = (id) => gltf.loadAsync(`assets/models/${id}/${id}.gltf`).then((g) => g.scene);
+  // mette la statua in piedi su (x, baseY, z) con l'altezza voluta
+  function place(obj, x, baseY, z, height, ry = 0) {
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = polishedFor(o.material && o.material.normalMap);
+      o.castShadow = o.receiveShadow = true;
+    });
+    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3());
+    const k = height / size.y;
+    obj.scale.setScalar(k);
+    const b2 = new THREE.Box3().setFromObject(obj), c = b2.getCenter(new THREE.Vector3());
+    const wrap = new THREE.Group();
+    obj.position.set(-c.x, -b2.min.y, -c.z);
+    wrap.add(obj); wrap.position.set(x, baseY, z); wrap.rotation.y = ry;
+    sculptures.add(wrap);
+    return wrap;
   }
-  function roughen(g, amt, topCarve = 0) {
-    g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
-    const p = g.attributes.position, v = new THREE.Vector3();
+
+  const S1 = { x: -16, z: -356 }, S2 = { x: 17, z: -381 }, S3 = { x: -15, z: -404 }, C = { x: 0, z: -456 };
+  const [gothic, lion, horse, bust] = await Promise.all(['gothic_statue', 'lion_head', 'horse_statue_01', 'marble_bust_01'].map(loadStatue));
+  place(gothic, S1.x, plinth(S1.x, S1.z, 4, 1.4), S1.z, 7.5, 0.5);
+  place(lion, S2.x, plinth(S2.x, S2.z, 4.6, 2.2), S2.z, 4.2, -0.7);
+  place(horse, S3.x, plinth(S3.x, S3.z, 5, 1.0), S3.z, 6.2, 0.9);
+
+  // il "non finito": il busto emerge da un blocco grezzo appena sbozzato
+  let bg = new THREE.BoxGeometry(7, 4.6, 6, 28, 18, 24);
+  bg.deleteAttribute('normal'); bg = mergeVertices(bg);
+  { const p = bg.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);
       const n = fbm3(v.x * 0.7, v.y * 0.7 + 3, v.z * 0.7) - 0.5;
-      v.x += n * amt; v.z += n * amt; v.y += n * amt * 0.6;
-      if (topCarve) v.y -= THREE.MathUtils.smoothstep(v.y, 0.5, 2.5) * fbm3(v.x * 0.6, 1, v.z * 0.6) * topCarve;
+      v.x += n * 0.5; v.z += n * 0.5; v.y += n * 0.25;
+      v.y -= THREE.MathUtils.smoothstep(v.y, 0.8, 2.3) * fbm3(v.x * 0.5, 1, v.z * 0.5) * 1.4;
       p.setXYZ(i, v.x, v.y, v.z);
     }
-    g.computeVertexNormals();
-    return g;
-  }
-  const put = (mesh, x, y, z, ry = 0) => { mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; sculptures.add(mesh); return mesh; };
-  const plinth = (x, z, w, h) => { put(new THREE.Mesh(new RoundedBoxGeometry(w, h, w, 2, 0.04), plinthMat), x, h / 2, z); return h; };
-
-  // S1 — figura torta
-  const S1 = { x: -16, z: -356 };
-  const h1 = plinth(S1.x, S1.z, 3.4, 1.2);
-  const s1 = put(new THREE.Mesh(blob(1.6, DET, { amp: 0.3, freq: 1.3, seed: 3, sx: 0.8, sy: 2.6, sz: 0.7, twist: 0.55 }), polished), S1.x, h1 + 4.1, S1.z);
-
-  // S2 — anello in piedi
-  const S2 = { x: 17, z: -381 };
-  const h2 = plinth(S2.x, S2.z, 4.2, 0.9);
-  let tg = new THREE.TorusGeometry(3.4, 1.05, mobile ? 48 : 96, mobile ? 96 : 220);
-  tg.deleteAttribute('normal'); tg.deleteAttribute('uv'); tg = mergeVertices(tg);
-  { const p = tg.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(1 + (fbm3(v.x * 0.5 + 9, v.y * 0.5, v.z * 0.5) - 0.5) * 0.12); p.setXYZ(i, v.x, v.y, v.z); }
-    tg.computeVertexNormals(); }
-  const s2 = put(new THREE.Mesh(tg, polished), S2.x, h2 + 4.6, S2.z, -0.5);
-
-  // S3 — blocco spaccato: fuori grezzo, dentro levigato
-  const S3 = { x: -15, z: -404 };
-  const halfGeo = new THREE.BoxGeometry(2.4, 6.5, 4.6, 1, 1, 1);
-  const leftHalf = new THREE.Mesh(halfGeo, [polished, rough, rough, rough, rough, rough]);
-  const rightHalf = new THREE.Mesh(halfGeo, [rough, polished, rough, rough, rough, rough]);
-  put(leftHalf, S3.x - 1.75, 3.25, S3.z, 0.12);
-  put(rightHalf, S3.x + 1.75, 3.25, S3.z, -0.12);
-
-  // S4 — totem di forme impilate
-  const S4 = { x: 16, z: -426 };
-  const h4 = plinth(S4.x, S4.z, 3, 0.8);
-  const totem = new THREE.Group();
-  [[1.5, 0, 1.6, 11], [1.15, 2.6, 1.3, 21], [0.85, 4.6, 1.4, 31]].forEach(([r, yy, sy, sd]) => {
-    const m = new THREE.Mesh(blob(r, mobile ? 16 : 32, { amp: 0.22, freq: 1.6, seed: sd, sy }), polished);
-    m.position.y = yy; m.castShadow = true; totem.add(m);
-  });
-  put(totem, S4.x, h4 + 1.7, S4.z);
-
-  // S5 — il "non finito": blocco grezzo da cui emerge una forma levigata
-  const C = { x: 0, z: -456 };
-  const block = put(new THREE.Mesh(roughen(new THREE.BoxGeometry(7, 5, 6, 28, 20, 24), 0.45, 1.6), rough), C.x, 2.5, C.z);
-  const s5 = put(new THREE.Mesh(blob(2.4, DET, { amp: 0.34, freq: 1.1, seed: 11, sx: 1.15, sy: 1.5, sz: 0.95, twist: 0.25 }), polished), C.x, 6.2, C.z, 0.4);
+    bg.computeVertexNormals(); }
+  const block = new THREE.Mesh(bg, roughStone);
+  block.position.set(C.x, 2.3, C.z); block.castShadow = block.receiveShadow = true;
+  sculptures.add(block);
+  place(bust, C.x, 3.6, C.z + 0.3, 5.2, 0.35);
 
   // ---------- luci della sala ----------
   const spots = [];
@@ -240,11 +227,10 @@ export function buildWorld(scene, { mobile }) {
     L.userData.base = intensity;
     spots.push(L);
   };
-  spot(S1.x + 2, S1.z, S1.x, 3, 700, !mobile);
-  spot(S2.x - 3, S2.z, S2.x, 3, 700, false);
-  spot(S3.x + 2, S3.z, S3.x, 3, 650, false);
-  spot(S4.x - 2, S4.z, S4.x, 3, 650, false);
-  spot(C.x + 2, C.z, C.x, 4, 650, !mobile);
+  spot(S1.x + 3, S1.z + 2, S1.x, 3, 750, !mobile);
+  spot(S2.x - 3, S2.z + 2, S2.x, 3, 750, !mobile);
+  spot(S3.x + 3, S3.z + 2, S3.x, 3, 700, false);
+  spot(C.x + 3, C.z + 3, C.x, 4, 700, !mobile);
   const tunnelLight = new THREE.PointLight(0xffffff, 25, 50, 1.4);
   tunnelLight.position.set(0, 12, FACE_Z - FACE_D / 2);
   scene.add(tunnelLight);
@@ -267,19 +253,14 @@ export function buildWorld(scene, { mobile }) {
     [[0, 9, -342], [-14, 6, -358]],
     [[-4, 7.5, -362], [14, 6, -382]],
     [[5, 7.5, -385], [-13, 6, -404]],
-    [[-3, 7, -405], [13, 6, -426]],
+    [[-3, 7, -405], [0, 6, -450]],
     [mobile ? [2, 7.5, -414] : [3, 7.5, -424], [mobile ? 0 : -3, 5.5, -456]],
     [mobile ? [0, 7, -424] : [1, 8, -436], [mobile ? 0 : -5, mobile ? 12 : 6, -456]],
   ];
   const curve = (i) => new THREE.CatmullRomCurve3(keys.map((k) => new THREE.Vector3(...k[i])), false, 'catmullrom', 0.4);
   const path = curve(0), look = curve(1);
 
-  const time = (t) => {
-    s1.rotation.y = t * 0.05;
-    s2.rotation.y = -0.5 + Math.sin(t * 0.1) * 0.15;
-    totem.rotation.y = t * 0.04;
-    s5.rotation.y = 0.4 + t * 0.04;
-  };
+  const time = () => {};
 
   return { path, look, segments: keys.length - 1, spots, tunnelLight, time };
 }

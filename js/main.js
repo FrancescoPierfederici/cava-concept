@@ -16,6 +16,20 @@ const mobile = matchMedia('(max-width: 720px)').matches || matchMedia('(pointer:
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEBUG = new URLSearchParams(location.search);
 document.body.classList.add('loading');
+// la scritta del caricamento si mette esattamente sopra quella vera: nessun salto all'apertura
+function alignLoaderWord() {
+  const real = document.querySelector('.s-hero .line'), w = document.querySelector('.loader-word');
+  if (!real || !w) return;
+  const r = real.getBoundingClientRect(), cs = getComputedStyle(real.closest('.giant'));
+  Object.assign(w.style, { position: 'absolute', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px',
+    fontSize: cs.fontSize, lineHeight: cs.lineHeight, letterSpacing: cs.letterSpacing, textAlign: 'center', paddingBottom: '0.06em' });
+}
+alignLoaderWord();
+document.fonts && document.fonts.ready.then(alignLoaderWord);
+addEventListener('resize', alignLoaderWord);
+// al refresh si riparte sempre dall'inizio, senza salti
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+scrollTo(0, 0);
 
 // ---------- renderer ----------
 const canvas = document.getElementById('webgl');
@@ -53,7 +67,15 @@ scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.6, 0.36, -0.72).normalize(); // luce radente, in controluce
 
 // ---------- mondo ----------
-const W = buildWorld(scene, { mobile });
+const manager = new THREE.LoadingManager();
+let loaded = 0;
+manager.onProgress = (_, a, b) => { loaded = a / b; };
+const allLoaded = new Promise((r) => { manager.onLoad = r; });
+const loaderCount = document.getElementById('loader-count');
+const loadTick = setInterval(() => { loaderCount.textContent = String(Math.round(loaded * 90)).padStart(3, '0'); }, 80);
+const W = await buildWorld(scene, { mobile, manager });
+await allLoaded;
+clearInterval(loadTick);
 
 // ---------- post-processing ----------
 const target = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: mobile ? 0 : 4 });
@@ -86,7 +108,7 @@ composer.addPass(grain);
 const DUST = mobile ? 900 : 2200;
 const dustGeo = new THREE.BufferGeometry();
 const dp = new Float32Array(DUST * 3);
-for (let i = 0; i < DUST; i++) { dp[i * 3] = (Math.random() - 0.5) * 60; dp[i * 3 + 1] = (Math.random() - 0.5) * 40; dp[i * 3 + 2] = (Math.random() - 0.5) * 60; }
+for (let i = 0; i < DUST; i++) { let x, y, z; do { x = (Math.random() - 0.5) * 60; y = (Math.random() - 0.5) * 40; z = (Math.random() - 0.5) * 60; } while (Math.hypot(x, y, z - 15) < 6); dp[i * 3] = x; dp[i * 3 + 1] = y; dp[i * 3 + 2] = z; }
 dustGeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
 const dot = document.createElement('canvas'); dot.width = dot.height = 32;
 { const g = dot.getContext('2d'); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }
@@ -99,7 +121,7 @@ scene.add(dust);
 const lenis = reduced ? null : new Lenis({ prevent: () => false, duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4), smoothWheel: true });
 if (lenis) { lenis.on('scroll', ScrollTrigger.update); lenis.stop(); }
 
-const st = { p: 0, cur: DEBUG.has('p') ? parseFloat(DEBUG.get('p')) : 0, mx: 0, my: 0, cmx: 0, cmy: 0, intro: DEBUG.has('p') ? 0 : 1 };
+const st = { p: 0, cur: 0, mx: 0, my: 0, cmx: 0, cmy: 0, intro: DEBUG.has('p') ? 0 : 1 };
 // lo scroll viene convertito in posizione sul percorso usando le sezioni come "ancore":
 // quando un testo è fermo a schermo, la camera è nel punto del mondo che racconta.
 let anchors = [];
@@ -130,27 +152,33 @@ document.querySelectorAll('.s').forEach((sec, i) => {
   const lines = sec.querySelectorAll('.line > span');
   const rest = sec.querySelectorAll('.kicker, .body, .cta, .fine');
   const inner = sec.querySelector('.inner');
-  // il testo sfuma prima che arrivi il successivo: mai due testi insieme
-  if (i < document.querySelectorAll('.s').length - 1) {
-    gsap.fromTo(inner, { opacity: 1, y: 0 }, { opacity: 0, y: -50, ease: 'none',
-      scrollTrigger: { trigger: sec, start: 'bottom 92%', end: 'bottom 58%', scrub: true } });
+  const all = document.querySelectorAll('.s'), last = i === all.length - 1;
+  // Un testo è visibile SOLO mentre è fermo (sticky): compare quando si ferma e sparisce
+  // prima di ripartire. Così non attraversa mai il logo, il contatore o un altro testo.
+  // I punti sono calcolati sulle misure reali e ricalcolati a ogni ridimensionamento.
+  const vh = () => innerHeight;
+  const stickTop = () => parseFloat(getComputedStyle(inner).top) || 0;
+  const padTop = () => parseFloat(getComputedStyle(sec).paddingTop) || 0;
+  const releaseAt = () => stickTop() + inner.offsetHeight;      // posizione del fondo sezione quando il testo riparte
+  if (!last) {
+    gsap.fromTo(inner, { opacity: 1, y: 0 }, { opacity: 0, y: -14, ease: 'none', immediateRender: false,
+      scrollTrigger: { trigger: sec, scrub: true, invalidateOnRefresh: true,
+        start: () => `bottom ${releaseAt() + vh() * 0.4}px`, end: () => `bottom ${releaseAt() + vh() * 0.12}px` } });
   }
-  if (reduced || i === 0) return;
-  gsap.set(lines, { yPercent: 110 });
-  gsap.set(rest, { opacity: 0, y: 18 });
-  ScrollTrigger.create({
-    trigger: sec, start: 'top 12%',
-    onEnter: () => {
-      gsap.to(lines, { yPercent: 0, duration: 1.4, ease: 'expo.out', stagger: 0.09 });
-      gsap.to(rest, { opacity: 1, y: 0, duration: 1.2, ease: 'power3.out', stagger: 0.08, delay: 0.25 });
-    },
-  });
+  if (i === 0) return;
+  const enter = last
+    ? { start: 'top 75%', end: 'top 20%' }
+    : { start: () => `top ${stickTop() - padTop() - vh() * 0.02}px`, end: () => `top ${stickTop() - padTop() - vh() * 0.3}px` };
+  const tl = gsap.timeline({ scrollTrigger: { trigger: sec, ...enter, scrub: reduced ? true : 0.4, invalidateOnRefresh: true } });
+  tl.fromTo(lines, { yPercent: 110 }, { yPercent: 0, ease: 'power2.out', stagger: 0.12, duration: 1 }, 0)
+    .fromTo(rest, { opacity: 0, y: 14 }, { opacity: 1, y: 0, ease: 'power1.out', stagger: 0.08, duration: 0.8 }, 0.25);
 });
 
 // HUD
 const hudNum = document.getElementById('hud-num');
 const hudLabel = document.getElementById('hud-label');
 const hudFill = document.getElementById('hud-fill');
+const hint = document.querySelector('.hint');
 const chapters = [...document.querySelectorAll('.hud-chapters li')];
 const sections = [...document.querySelectorAll('.s')];
 let lastCh = -1, lastDark = null;
@@ -165,7 +193,7 @@ document.querySelector('[data-cta]').addEventListener('click', (e) => {
 const pos = new THREE.Vector3(), tgt = new THREE.Vector3(), lookCur = new THREE.Vector3(0, 50, -130);
 const tmp = new THREE.Color();
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
-let elapsed = 0;
+let elapsed = 0, firstFrame = true;
 
 function frame(_, dtMs) {
   const dt = Math.min(dtMs / 1000, 0.05);
@@ -173,19 +201,23 @@ function frame(_, dtMs) {
   const k = (e) => 1 - Math.pow(1 - e, dt * 60);
 
   st.cur += (st.p - st.cur) * k(reduced ? 1 : 0.06);
-  st.intro += (0 - st.intro) * k(0.018);
+  st.intro += (0 - st.intro) * k(0.02);
+  const calm = 1 - st.intro;
   st.cmx += (st.mx - st.cmx) * k(0.05);
   st.cmy += (st.my - st.cmy) * k(0.05);
   const t = THREE.MathUtils.clamp(st.cur, 0, 1);
 
   W.path.getPoint(t, pos);
   W.look.getPoint(t, tgt);
-  pos.y += st.intro * 50; pos.z += st.intro * 40;
+  // intro: discesa solo verticale, nessuno spostamento laterale
+  const lift = st.intro * 45;
+  pos.y += lift; tgt.y += lift;
   if (!reduced) {
-    pos.x += st.cmx * 2.2 + Math.sin(elapsed * 0.3) * 0.25;
-    pos.y += -st.cmy * 1.2 + Math.sin(elapsed * 0.45) * 0.15;
+    pos.x += (st.cmx * 2.2 + Math.sin(elapsed * 0.3) * 0.25) * calm;
+    pos.y += (-st.cmy * 1.2 + Math.sin(elapsed * 0.45) * 0.15) * calm;
   }
   camera.position.copy(pos);
+  if (firstFrame) { lookCur.copy(tgt); firstFrame = false; }
   lookCur.lerp(tgt, k(0.08));
   camera.lookAt(lookCur);
 
@@ -201,7 +233,7 @@ function frame(_, dtMs) {
   finish.uniforms.uDark.value = THREE.MathUtils.lerp(0.28, 0.6, inside);
   bloom.strength = THREE.MathUtils.lerp(0.2, 0.55, inside);
   dustMat.color.setScalar(THREE.MathUtils.lerp(1, 0.9, inside));
-  dustMat.size = THREE.MathUtils.lerp(0.22, 0.08, inside);
+  dustMat.size = THREE.MathUtils.lerp(0.11, 0.06, inside);
   W.spots.forEach((s) => { s.intensity = s.userData.base * smooth(0.6, 0.7, t); });
   W.tunnelLight.intensity = 25 * smooth(0.48, 0.55, t) * (1 - smooth(0.66, 0.72, t));
 
@@ -221,7 +253,8 @@ function frame(_, dtMs) {
   if (inRock) { hudLabel.textContent = 'Roccia sopra di te'; hudNum.textContent = fmt(76 - camera.position.y + 10 * smooth(FACE_Z, -330, camera.position.z)); }
   else { hudLabel.textContent = 'Quota'; hudNum.textContent = fmt(1100 + camera.position.y); }
   hudFill.style.transform = `scaleX(${t})`;
-  const mid = scrollY + innerHeight * 0.6;
+  hint.style.opacity = String(Math.max(0, 1 - scrollY / (innerHeight * 0.12)));
+  const mid = scrollY + innerHeight * 1.05;
   let ch = 0; sections.forEach((s) => { if (s.offsetTop <= mid) ch = +s.dataset.ch; });
   if (ch !== lastCh) { chapters.forEach((li, i) => li.classList.toggle('on', i === ch)); document.body.classList.toggle('at-end', ch === chapters.length - 1); lastCh = ch; }
   const dark = inside > 0.5;
@@ -236,17 +269,17 @@ gsap.ticker.lagSmoothing(0);
 if (lenis) gsap.ticker.add((time) => lenis.raf(time * 1000));
 gsap.ticker.add(frame);
 
-const counter = { v: 0 };
+const counter = { v: Math.round(loaded * 90) };
 gsap.to(counter, {
-  v: 100, duration: DEBUG.has('p') ? 0.1 : 1.6, ease: 'power2.inOut',
+  v: 100, duration: DEBUG.has('p') ? 0.1 : 1.2, ease: 'power2.inOut',
   onUpdate: () => { document.getElementById('loader-count').textContent = String(Math.round(counter.v)).padStart(3, '0'); },
   onComplete: () => {
     document.getElementById('loader').classList.add('done');
     document.body.classList.remove('loading');
+    if (!DEBUG.has('p')) { scrollTo(0, 0); if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); }
     if (lenis) lenis.start();
     if (DEBUG.has('p')) { const y = parseFloat(DEBUG.get('p')) * (document.documentElement.scrollHeight - innerHeight); lenis ? lenis.scrollTo(y, { immediate: true }) : scrollTo(0, y); }
-    gsap.from('.s-hero .line > span', { yPercent: 110, duration: 1.8, ease: 'expo.out', delay: 0.2 });
-    gsap.from('.s-hero .kicker, .s-hero .lead, .s-hero .hint', { opacity: 0, y: 14, duration: 1.4, stagger: 0.1, delay: 0.6, ease: 'power3.out' });
+    gsap.from('.s-hero .kicker, .s-hero .lead', { opacity: 0, y: 14, duration: 1.4, stagger: 0.1, delay: 0.6, ease: 'power3.out' });
   },
 });
 
