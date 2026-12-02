@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import gsap from 'gsap';
 import ScrollTrigger from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { buildWorld } from './world.js';
+import { buildWorld, FACE_Z } from './world.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -35,7 +35,7 @@ const DARK = new THREE.Color(0x050505);
 scene.background = MIST.clone();
 scene.fog = new THREE.FogExp2(MIST.clone(), 0.0048);
 
-const camera = new THREE.PerspectiveCamera(mobile ? 58 : 42, innerWidth / innerHeight, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(mobile ? 60 : 46, innerWidth / innerHeight, 0.1, 1200);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -50,7 +50,7 @@ sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
-const SUN_DIR = new THREE.Vector3(-0.85, 0.42, 0.3).normalize(); // luce radente da sinistra
+const SUN_DIR = new THREE.Vector3(-0.6, 0.36, -0.72).normalize(); // luce radente, in controluce
 
 // ---------- mondo ----------
 const W = buildWorld(scene, { mobile });
@@ -100,21 +100,46 @@ const lenis = reduced ? null : new Lenis({ prevent: () => false, duration: 1.6, 
 if (lenis) { lenis.on('scroll', ScrollTrigger.update); lenis.stop(); }
 
 const st = { p: 0, cur: DEBUG.has('p') ? parseFloat(DEBUG.get('p')) : 0, mx: 0, my: 0, cmx: 0, cmy: 0, intro: DEBUG.has('p') ? 0 : 1 };
-ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => { st.p = s.progress; } });
-if (DEBUG.has('p')) st.p = st.cur;
+// lo scroll viene convertito in posizione sul percorso usando le sezioni come "ancore":
+// quando un testo è fermo a schermo, la camera è nel punto del mondo che racconta.
+let anchors = [];
+function computeAnchors() {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  anchors = [...document.querySelectorAll('.s')].map((sec, i, all) => {
+    const t = parseFloat(sec.dataset.t);
+    if (i === 0) return { sp: 0, t };
+    if (i === all.length - 1) return { sp: 1, t };
+    return { sp: (sec.offsetTop + 0.5 * (sec.offsetHeight - innerHeight)) / max, t };
+  });
+}
+function scrollToPath(sp) {
+  for (let i = 1; i < anchors.length; i++) {
+    const a = anchors[i - 1], b = anchors[i];
+    if (sp <= b.sp) return a.t + (b.t - a.t) * ((sp - a.sp) / Math.max(1e-6, b.sp - a.sp));
+  }
+  return 1;
+}
+computeAnchors();
+ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => { st.p = scrollToPath(s.progress); }, onRefresh: computeAnchors });
+if (DEBUG.has('p')) { st.p = st.cur = scrollToPath(parseFloat(DEBUG.get('p'))); }
 addEventListener('pointermove', (e) => { st.mx = e.clientX / innerWidth - 0.5; st.my = e.clientY / innerHeight - 0.5; });
 
 // rivelazione dei titoli
 document.querySelectorAll('.line').forEach((l) => { l.innerHTML = `<span>${l.innerHTML}</span>`; });
 document.querySelectorAll('.s').forEach((sec, i) => {
-  if (i === 0) return;
   const lines = sec.querySelectorAll('.line > span');
   const rest = sec.querySelectorAll('.kicker, .body, .cta, .fine');
-  if (reduced) return;
+  const inner = sec.querySelector('.inner');
+  // il testo sfuma prima che arrivi il successivo: mai due testi insieme
+  if (i < document.querySelectorAll('.s').length - 1) {
+    gsap.fromTo(inner, { opacity: 1, y: 0 }, { opacity: 0, y: -50, ease: 'none',
+      scrollTrigger: { trigger: sec, start: 'bottom 92%', end: 'bottom 58%', scrub: true } });
+  }
+  if (reduced || i === 0) return;
   gsap.set(lines, { yPercent: 110 });
   gsap.set(rest, { opacity: 0, y: 18 });
   ScrollTrigger.create({
-    trigger: sec, start: 'top 62%',
+    trigger: sec, start: 'top 12%',
     onEnter: () => {
       gsap.to(lines, { yPercent: 0, duration: 1.4, ease: 'expo.out', stagger: 0.09 });
       gsap.to(rest, { opacity: 1, y: 0, duration: 1.2, ease: 'power3.out', stagger: 0.08, delay: 0.25 });
@@ -137,7 +162,7 @@ document.querySelector('[data-cta]').addEventListener('click', (e) => {
 });
 
 // ---------- loop ----------
-const pos = new THREE.Vector3(), tgt = new THREE.Vector3(), lookCur = new THREE.Vector3(0, 46, -120);
+const pos = new THREE.Vector3(), tgt = new THREE.Vector3(), lookCur = new THREE.Vector3(0, 50, -130);
 const tmp = new THREE.Color();
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 let elapsed = 0;
@@ -155,7 +180,7 @@ function frame(_, dtMs) {
 
   W.path.getPoint(t, pos);
   W.look.getPoint(t, tgt);
-  pos.y += st.intro * 60; pos.z += st.intro * 30;
+  pos.y += st.intro * 50; pos.z += st.intro * 40;
   if (!reduced) {
     pos.x += st.cmx * 2.2 + Math.sin(elapsed * 0.3) * 0.25;
     pos.y += -st.cmy * 1.2 + Math.sin(elapsed * 0.45) * 0.15;
@@ -165,7 +190,7 @@ function frame(_, dtMs) {
   camera.lookAt(lookCur);
 
   // dentro/fuori: nebbia bianca -> buio
-  const inside = smooth(0.44, 0.54, t);
+  const inside = smooth(0.5, 0.585, t);
   scene.fog.color.copy(tmp.copy(MIST).lerp(DARK, inside));
   scene.background.copy(scene.fog.color);
   scene.fog.density = THREE.MathUtils.lerp(0.0048, 0.02, inside);
@@ -177,11 +202,11 @@ function frame(_, dtMs) {
   bloom.strength = THREE.MathUtils.lerp(0.2, 0.55, inside);
   dustMat.color.setScalar(THREE.MathUtils.lerp(1, 0.9, inside));
   dustMat.size = THREE.MathUtils.lerp(0.22, 0.08, inside);
-  W.spots.forEach((s) => { s.intensity = s.userData.base * smooth(0.58, 0.72, t); });
-  W.tunnelLight.intensity = 25 * smooth(0.42, 0.52, t) * (1 - smooth(0.66, 0.74, t));
+  W.spots.forEach((s) => { s.intensity = s.userData.base * smooth(0.6, 0.7, t); });
+  W.tunnelLight.intensity = 25 * smooth(0.48, 0.55, t) * (1 - smooth(0.66, 0.72, t));
 
   // sole: segue la camera per avere ombre nitide dove guardi
-  sun.target.position.set(pos.x, 0, pos.z - 50);
+  sun.target.position.set(pos.x, 0, pos.z - 60);
   sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 200);
 
   // polvere attorno alla camera
@@ -192,13 +217,13 @@ function frame(_, dtMs) {
   grain.uniforms.uTime.value = elapsed;
 
   // HUD
-  const inRock = camera.position.z < W.FACE_Z;
-  if (inRock) { hudLabel.textContent = 'Roccia sopra di te'; hudNum.textContent = fmt(72 - camera.position.y + 40 * smooth(-160, -190, camera.position.z)); }
+  const inRock = camera.position.z < FACE_Z;
+  if (inRock) { hudLabel.textContent = 'Roccia sopra di te'; hudNum.textContent = fmt(76 - camera.position.y + 10 * smooth(FACE_Z, -330, camera.position.z)); }
   else { hudLabel.textContent = 'Quota'; hudNum.textContent = fmt(1100 + camera.position.y); }
   hudFill.style.transform = `scaleX(${t})`;
-  const mid = scrollY + innerHeight * 0.5;
+  const mid = scrollY + innerHeight * 0.6;
   let ch = 0; sections.forEach((s) => { if (s.offsetTop <= mid) ch = +s.dataset.ch; });
-  if (ch !== lastCh) { chapters.forEach((li, i) => li.classList.toggle('on', i === ch)); lastCh = ch; }
+  if (ch !== lastCh) { chapters.forEach((li, i) => li.classList.toggle('on', i === ch)); document.body.classList.toggle('at-end', ch === chapters.length - 1); lastCh = ch; }
   const dark = inside > 0.5;
   if (dark !== lastDark) { document.body.classList.toggle('dark', dark); lastDark = dark; }
 
@@ -219,7 +244,7 @@ gsap.to(counter, {
     document.getElementById('loader').classList.add('done');
     document.body.classList.remove('loading');
     if (lenis) lenis.start();
-    if (DEBUG.has('p')) { const y = st.p * (document.documentElement.scrollHeight - innerHeight); lenis ? lenis.scrollTo(y, { immediate: true }) : scrollTo(0, y); }
+    if (DEBUG.has('p')) { const y = parseFloat(DEBUG.get('p')) * (document.documentElement.scrollHeight - innerHeight); lenis ? lenis.scrollTo(y, { immediate: true }) : scrollTo(0, y); }
     gsap.from('.s-hero .line > span', { yPercent: 110, duration: 1.8, ease: 'expo.out', delay: 0.2 });
     gsap.from('.s-hero .kicker, .s-hero .lead, .s-hero .hint', { opacity: 0, y: 14, duration: 1.4, stagger: 0.1, delay: 0.6, ease: 'power3.out' });
   },

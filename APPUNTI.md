@@ -7,18 +7,18 @@ galleria scavata nella parete → sala sotterranea a pilastri con 3 sculture →
 Brief generale dei gusti di Fra: ../prossimo-sito/BRIEF.md
 
 ## Stato
-- [x] Prima prova funzionante: index.html, css/style.css, js/main.js, js/world.js, js/marble.js
-      Three.js 0.187 + GSAP 3.12.5 + Lenis 1.1.0 da CDN (unpkg/esm.sh). Tutto generato dal codice, zero immagini.
-      Marmo procedurale (venature calcolate nel mondo), nebbia chiara fuori → buio dentro, testi che cambiano colore,
-      contatore "Quota" / "Roccia sopra di te", capitoli, polvere, bloom + grana + vignetta.
+- [x] v2 (2026-12-02): percorso lungo il doppio. Canalone di ~350 m con gola stretta e 2 monoliti,
+      luce in controluce, galleria di 60 m con costole luminose, sala di 145 m con 5 sculture
+      (figura torta, anello, blocco spaccato, totem, "non finito") e blocchi a riposo lungo le pareti.
+- [x] Testi: fermi a schermo (sticky) mentre la camera vola, alone morbido dietro, sfumano prima del successivo.
+      Lo scroll è agganciato alle sezioni (data-t in index.html = punto del percorso). Verificato con test
+      automatico: zero sovrapposizioni tra testi e con il contatore, desktop 1440 e telefono 390.
 - [ ] Da far vedere a Fra
 
-## Decisioni aperte / da migliorare
-- Testi = BOZZA mia, da rivedere con Fra.
-- Esterno ancora un po' piatto e "a mattoncini": servono pareti più irregolari, luce più drammatica.
-- Sculture semplici (forme astratte generate): valutare modelli più ricchi.
-- Mobile: i testi in basso toccano il contatore.
-- Da fare: suono d'ambiente (spento di default), loader più curato, transizione d'ingresso, test prestazioni.
+## Decisioni aperte
+- Testi = BOZZA mia, da rivedere con Fra (aggiunto capitolo "02 Il taglio").
+- Nome dello stile per il portfolio: "immersive scroll-driven 3D flythrough, cinematic monochrome".
+- Da fare: suono d'ambiente (spento di default), loader più curato, test prestazioni su telefono vero, push GitHub.
 - Lenis 1.1.0 vuole `prevent: () => false` nelle opzioni, altrimenti la rotella dà errore.
 
 ## Come provarlo

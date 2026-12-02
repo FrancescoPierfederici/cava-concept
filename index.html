@@ -40,55 +40,76 @@
 
 <aside class="hud" aria-hidden="true">
   <div class="hud-label" id="hud-label">Quota</div>
-  <div class="hud-value"><span id="hud-num">1.195</span> m</div>
+  <div class="hud-value"><span id="hud-num">1.212</span> m</div>
   <ol class="hud-chapters">
-    <li data-ch="0">01 Il monte</li>
-    <li data-ch="1">02 Il blocco</li>
-    <li data-ch="2">03 La galleria</li>
-    <li data-ch="3">04 La forma</li>
-    <li data-ch="4">05 Lo studio</li>
+    <li>01 Il monte</li>
+    <li>02 Il taglio</li>
+    <li>03 Il blocco</li>
+    <li>04 La galleria</li>
+    <li>05 La forma</li>
+    <li>06 Lo studio</li>
   </ol>
   <div class="hud-bar"><i id="hud-fill"></i></div>
 </aside>
 
 <main id="inizio">
-  <section class="s s-hero" data-ch="0">
-    <p class="kicker">Monte Pallido · dal 1621</p>
-    <h1 class="giant"><span class="line">Cava</span></h1>
-    <p class="lead">Scultura in marmo, dal monte alla forma.</p>
+  <section class="s s-hero" data-ch="0" data-t="0">
+    <div class="inner">
+      <p class="kicker">Monte Pallido · dal 1621</p>
+      <h1 class="giant"><span class="line">Cava</span></h1>
+      <p class="lead">Scultura in marmo, dal monte alla forma.</p>
+    </div>
     <p class="hint"><span></span>Scendi</p>
   </section>
 
-  <section class="s s-left" data-ch="0">
-    <p class="kicker">01 — Il monte</p>
-    <h2 class="big"><span class="line">Ogni gradino</span><span class="line"><em>è una generazione.</em></span></h2>
-    <p class="body">Da quattro secoli tagliamo la stessa montagna, un gradino alla volta. Quello che vedi è il lavoro di quattordici generazioni.</p>
+  <section class="s s-left" data-ch="0" data-t="0.14">
+    <div class="inner">
+      <p class="kicker">01 — Il monte</p>
+      <h2 class="big"><span class="line">Ogni gradino</span><span class="line"><em>è una generazione.</em></span></h2>
+      <p class="body">Da quattro secoli tagliamo la stessa montagna, un gradino alla volta. Quello che vedi è il lavoro di quattordici generazioni.</p>
+    </div>
   </section>
 
-  <section class="s s-right" data-ch="1">
-    <p class="kicker">02 — Il blocco</p>
-    <h2 class="big"><span class="line">Uno su cento.</span></h2>
-    <p class="body">Ogni blocco lo scegliamo a mano, guardando le venature e ascoltando come suona. Gli altri diventano gradini, soglie, polvere.</p>
+  <section class="s s-right" data-ch="1" data-t="0.28">
+    <div class="inner">
+      <p class="kicker">02 — Il taglio</p>
+      <h2 class="big"><span class="line">Un metro</span><span class="line"><em>al giorno.</em></span></h2>
+      <p class="body">Un filo di diamante scorre lento nella roccia e la taglia senza spezzarla. Qui la fretta rovina il marmo.</p>
+    </div>
   </section>
 
-  <section class="s s-center" data-ch="2">
-    <p class="kicker">03 — La galleria</p>
-    <h2 class="big"><span class="line">Dentro,</span><span class="line"><em>la luce non cambia mai.</em></span></h2>
-    <p class="body">Sessanta metri di roccia sopra la testa e la stessa temperatura tutto l'anno. Qui il marmo riposa prima di essere scolpito.</p>
+  <section class="s s-left" data-ch="2" data-t="0.42">
+    <div class="inner">
+      <p class="kicker">03 — Il blocco</p>
+      <h2 class="big"><span class="line">Uno su cento.</span></h2>
+      <p class="body">Ogni blocco lo scegliamo a mano, guardando le venature e ascoltando come suona. Gli altri diventano gradini, soglie, polvere.</p>
+    </div>
   </section>
 
-  <section class="s s-left" data-ch="3">
-    <p class="kicker">04 — La forma</p>
-    <h2 class="big"><span class="line">La forma c'è già.</span><span class="line"><em>Togliamo il resto.</em></span></h2>
-    <p class="body">Ogni pezzo nasce dal blocco da cui è stato tagliato e resta unico, perché nessuna venatura si ripete.</p>
+  <section class="s s-center" data-ch="3" data-t="0.6">
+    <div class="inner">
+      <p class="kicker">04 — La galleria</p>
+      <h2 class="big"><span class="line">Dentro,</span><span class="line"><em>la luce non cambia mai.</em></span></h2>
+      <p class="body">Ottanta metri di roccia sopra la testa e la stessa temperatura tutto l'anno. Qui il marmo riposa prima di essere scolpito.</p>
+    </div>
   </section>
 
-  <section class="s s-end" data-ch="4">
-    <p class="kicker">05 — Lo studio</p>
-    <h2 class="giant small"><span class="line">Scendi</span><span class="line"><em>in cava.</em></span></h2>
-    <p class="body">Visite su appuntamento, dal martedì al sabato. Ti accompagniamo dal gradino più alto fino alla sala delle forme.</p>
-    <a class="cta" href="#inizio" data-cta>Prenota una visita<span>→</span></a>
-    <p class="fine">Cava e Monte Pallido sono inventati. Progetto concept di Francesco Pierfederici.</p>
+  <section class="s s-left" data-ch="4" data-t="0.8">
+    <div class="inner">
+      <p class="kicker">05 — La forma</p>
+      <h2 class="big"><span class="line">La forma c'è già.</span><span class="line"><em>Togliamo il resto.</em></span></h2>
+      <p class="body">Ogni pezzo nasce dal blocco da cui è stato tagliato e resta unico, perché nessuna venatura si ripete.</p>
+    </div>
+  </section>
+
+  <section class="s s-end" data-ch="5" data-t="1">
+    <div class="inner">
+      <p class="kicker">06 — Lo studio</p>
+      <h2 class="giant small"><span class="line">Scendi</span><span class="line"><em>in cava.</em></span></h2>
+      <p class="body">Visite su appuntamento, dal martedì al sabato. Ti accompagniamo dal gradino più alto fino alla sala delle forme.</p>
+      <a class="cta" href="#inizio" data-cta>Prenota una visita<span>→</span></a>
+      <p class="fine">Cava e Monte Pallido sono inventati. Progetto concept di Francesco Pierfederici.</p>
+    </div>
   </section>
 </main>
 
