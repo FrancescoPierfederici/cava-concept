@@ -9,6 +9,7 @@ import gsap from 'gsap';
 import ScrollTrigger from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { buildWorld, FACE_Z } from './world.js';
+import { createSound } from './sound.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -72,7 +73,9 @@ let loaded = 0;
 manager.onProgress = (_, a, b) => { loaded = a / b; };
 const allLoaded = new Promise((r) => { manager.onLoad = r; });
 const loaderCount = document.getElementById('loader-count');
-const loadTick = setInterval(() => { loaderCount.textContent = String(Math.round(loaded * 90)).padStart(3, '0'); }, 80);
+const loaderFill = document.getElementById('loader-fill');
+const showLoad = (v) => { loaderCount.textContent = String(Math.round(v)).padStart(3, '0'); loaderFill.style.transform = `scaleX(${v / 100})`; };
+const loadTick = setInterval(() => showLoad(loaded * 90), 80);
 const W = await buildWorld(scene, { mobile, manager });
 await allLoaded;
 clearInterval(loadTick);
@@ -189,6 +192,41 @@ document.querySelector('[data-cta]').addEventListener('click', (e) => {
   lenis ? lenis.scrollTo(0, { duration: 3.2 }) : scrollTo(0, 0);
 });
 
+// ---------- suono (spento di default) ----------
+const sound = createSound();
+const soundBtn = document.querySelector('.sound');
+soundBtn.addEventListener('click', () => {
+  const v = !sound.on;
+  sound.setOn(v);
+  soundBtn.setAttribute('aria-pressed', String(v));
+  soundBtn.setAttribute('aria-label', v ? "Disattiva il suono d'ambiente" : "Attiva il suono d'ambiente");
+  soundBtn.querySelector('b').textContent = v ? 'on' : 'off';
+});
+
+// ---------- qualità adattiva ----------
+// Se il dispositivo non regge (meno di ~45 fotogrammi al secondo), abbassa la risoluzione
+// un gradino alla volta. Non risale mai, così non "balla". ?fps mostra un contatore.
+const QUALITY = [DPR, Math.min(DPR, 1.25), 1, 0.85, 0.7].filter((v, i, a) => a.indexOf(v) === i && v <= DPR);
+let qLevel = 0, qFrames = 0, qTime = 0, qSlow = 0, qArmed = false;
+const fpsBox = DEBUG.has('fps') ? Object.assign(document.body.appendChild(document.createElement('div')), { className: 'fps' }) : null;
+function setQuality(level) {
+  qLevel = level;
+  const r = QUALITY[level];
+  renderer.setPixelRatio(r); composer.setPixelRatio(r);
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  if (level === QUALITY.length - 1) bloom.enabled = false;
+}
+function watchQuality(dt) {
+  if (!qArmed) return;
+  qFrames++; qTime += dt;
+  if (qTime < 2) return;
+  const fps = qFrames / qTime;
+  if (fpsBox) fpsBox.textContent = `${Math.round(fps)} fps · risoluzione ${QUALITY[qLevel]}${bloom.enabled ? '' : ' · bloom off'}`;
+  qSlow = fps < 45 ? qSlow + 1 : 0;          // due misure lente di fila, non un singolo scatto
+  if (qSlow >= 2 && qLevel < QUALITY.length - 1) { setQuality(qLevel + 1); qSlow = 0; }
+  qFrames = 0; qTime = 0;
+}
+
 // ---------- loop ----------
 const pos = new THREE.Vector3(), tgt = new THREE.Vector3(), lookCur = new THREE.Vector3(0, 50, -130);
 const tmp = new THREE.Color();
@@ -196,6 +234,7 @@ const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 let elapsed = 0, firstFrame = true;
 
 function frame(_, dtMs) {
+  watchQuality(dtMs / 1000);
   const dt = Math.min(dtMs / 1000, 0.05);
   elapsed += dt;
   const k = (e) => 1 - Math.pow(1 - e, dt * 60);
@@ -246,6 +285,7 @@ function frame(_, dtMs) {
   dust.rotation.y = elapsed * 0.01;
 
   W.time(elapsed);
+  sound.update(inside, Math.abs(st.p - st.cur) * 25, elapsed);
   grain.uniforms.uTime.value = elapsed;
 
   // HUD
@@ -272,12 +312,13 @@ gsap.ticker.add(frame);
 const counter = { v: Math.round(loaded * 90) };
 gsap.to(counter, {
   v: 100, duration: DEBUG.has('p') ? 0.1 : 1.2, ease: 'power2.inOut',
-  onUpdate: () => { document.getElementById('loader-count').textContent = String(Math.round(counter.v)).padStart(3, '0'); },
+  onUpdate: () => showLoad(counter.v),
   onComplete: () => {
     document.getElementById('loader').classList.add('done');
     document.body.classList.remove('loading');
     if (!DEBUG.has('p')) { scrollTo(0, 0); if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); }
     if (lenis) lenis.start();
+    setTimeout(() => { qArmed = true; }, 1500); // si misura dopo l'avvio, non durante
     if (DEBUG.has('p')) { const y = parseFloat(DEBUG.get('p')) * (document.documentElement.scrollHeight - innerHeight); lenis ? lenis.scrollTo(y, { immediate: true }) : scrollTo(0, y); }
     gsap.from('.s-hero .kicker, .s-hero .lead', { opacity: 0, y: 14, duration: 1.4, stagger: 0.1, delay: 0.6, ease: 'power3.out' });
   },

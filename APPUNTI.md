@@ -17,14 +17,19 @@ Brief generale dei gusti di Fra: ../prossimo-sito/BRIEF.md
       Contatore in alto al centro. Test automatico severo (ogni parola visibile contro ogni altra, logo e
       contatore inclusi) su 1920x1080, 1440x900, 1280x650, 390x844, in giù e in su, anche veloce: 0 sovrapposizioni.
 - [x] Refresh: riparte sempre dall'alto; la scritta del caricamento è allineata a quella vera (niente salto).
-- [ ] Da far vedere a Fra
+- [x] v4 (2026-12-02): suono d'ambiente generato dal browser (js/sound.js, nessun file audio): vento fuori,
+      rombo + gocce con eco dentro. Spento di default, pulsante "Suono" in alto a destra.
+- [x] Loader nuovo: "Cava" sale da sotto (stessa posizione della scritta vera), barra sottile + contatore.
+- [x] Qualità adattiva: se fa meno di 45 fps per due misure di fila abbassa la risoluzione (fino a 0.7, poi
+      spegne il bloom). ?fps nell'indirizzo mostra il contatore.
+- [ ] Prova su telefono vero (Fra) e push GitHub (serve ok)
 
 ## Decisioni aperte
 - Testi = BOZZA mia, da rivedere con Fra (aggiunto capitolo "02 Il taglio").
 - Nome dello stile per il portfolio: "immersive scroll-driven 3D flythrough, cinematic monochrome".
-- Da fare: suono d'ambiente (spento di default), loader più curato, test prestazioni su telefono vero, push GitHub.
 - Lenis 1.1.0 vuole `prevent: () => false` nelle opzioni, altrimenti la rotella dà errore.
 
 ## Come provarlo
 `npx http-server -p 5175 -c-1` nella cartella, poi http://localhost:5175
-Debug: http://localhost:5175/?p=0.5 salta a metà percorso (p da 0 a 1).
+Debug: http://localhost:5175/?p=0.5 salta a metà percorso (p da 0 a 1). ?fps = contatore prestazioni.
+Dal telefono (stessa wifi): http://192.168.1.53:5175/?fps

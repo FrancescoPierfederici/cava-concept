@@ -28,15 +28,25 @@
 <body>
 
 <div id="loader" aria-hidden="true">
-  <div class="loader-word">Cava</div>
-  <div class="loader-num"><span id="loader-count">000</span> / 100</div>
+  <div class="loader-word"><span>Cava</span></div>
+  <div class="loader-foot">
+    <span class="loader-note">Monte Pallido · si scende</span>
+    <span class="loader-num"><span id="loader-count">000</span> / 100</span>
+  </div>
+  <div class="loader-bar"><i id="loader-fill"></i></div>
 </div>
 
 <canvas id="webgl" aria-hidden="true"></canvas>
 
 <header class="top">
   <a class="logo" href="#inizio">CAVA<span>Studio di scultura</span></a>
-  <span class="badge">Progetto concept</span>
+  <div class="top-right">
+    <button class="sound" type="button" aria-pressed="false" aria-label="Attiva il suono d'ambiente">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="sound-txt">Suono <b>off</b></span>
+    </button>
+    <span class="badge">Progetto concept</span>
+  </div>
 </header>
 
 <aside class="hud" aria-hidden="true">
