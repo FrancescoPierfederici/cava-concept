@@ -97,6 +97,25 @@ body.loading { overflow: hidden; }
 .sound[aria-pressed="true"] .eq i:nth-child(4) { animation-duration: 0.9s; animation-delay: -0.2s; }
 @keyframes eq { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
 
+/* ---------- frecce capitoli ---------- */
+.steps {
+  position: fixed; right: var(--pad); bottom: calc(var(--pad) - 4px); z-index: 10;
+  display: flex; gap: 0.5rem;
+}
+.step {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: none; color: var(--ink); cursor: pointer;
+  border: 1px solid var(--line);
+  transition: border-color 0.4s, background 0.4s, color 0.4s, opacity 0.4s;
+  -webkit-tap-highlight-color: transparent;
+}
+.step svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .step:hover:not(:disabled) { border-color: var(--ink); } }
+.step:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+.step:disabled { opacity: 0.25; cursor: default; }
+body.loading .steps { opacity: 0; }
+
 /* ---------- HUD: in alto al centro, fuori dalla zona dei testi ---------- */
 .hud {
   position: fixed; top: var(--pad); left: 50%; transform: translateX(-50%); z-index: 10;
@@ -214,6 +233,42 @@ main { position: relative; z-index: 5; overflow-x: clip; }
 /* nel finale il contatore lascia spazio al testo */
 .hud { transition: opacity 0.6s ease; }
 body.at-end .hud { opacity: 0; }
+/* nel finale anche le frecce si tolgono: lì comanda "Prenota una visita" */
+.steps { transition: opacity 0.6s ease; }
+body.at-end .steps { opacity: 0; pointer-events: none; }
+
+/* ---------- telefono in orizzontale (schermo basso) ----------
+   Il contatore va in basso a sinistra, i testi salgono e si compattano,
+   il finale si divide in due colonne così entra tutto nello schermo. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud { top: auto; bottom: calc(var(--pad) + 4px); left: var(--pad); transform: none; text-align: left; display: flex; align-items: baseline; gap: 0.6rem; }
+  .hud-chapters { display: none; }
+  .hud-value { font-size: 1.3rem; margin: 0; }
+  .logo span { display: none; }
+  .hint { display: none; }
+  .s { min-height: 230vh; padding-top: 18vh; }
+  .inner { top: 76px; }
+  .s-hero { padding-top: 0; }
+  .s-hero .inner { top: 0; }
+  .s-end { min-height: 100vh; padding-top: 0; }
+  .s-hero .kicker { margin-bottom: 0.9rem; }
+  .giant { font-size: min(22vw, 34vh); }
+  .lead { margin-top: 1rem; max-width: none; font-size: 1.25rem; }
+  .big { font-size: min(7vw, 11vh); }
+  .kicker { margin-bottom: 0.8rem; }
+  .body { margin-top: 0.9rem; max-width: 56ch; font-size: 13px; line-height: 1.55; }
+  .s-end .inner {
+    max-width: 100%; padding-top: 84px;
+    display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; align-items: start;
+  }
+  .s-end .kicker, .s-end .giant { grid-column: 1; }
+  .s-end .giant { grid-row: 2 / span 2; }
+  .s-end .body, .s-end .cta { grid-column: 2; }
+  .s-end .body { grid-row: 2; margin-top: 0; }
+  .s-end .cta { grid-row: 3; margin-top: 1.4rem; justify-self: start; }
+  .s-end .fine { grid-column: 1; grid-row: 4; margin-top: 1.2rem; max-width: 34ch; }
+  .giant.small { font-size: min(8vw, 18vh); }
+}
 
 /* contatore di prova: si vede solo con ?fps nell'indirizzo */
 .fps { position: fixed; left: 8px; bottom: 10px; z-index: 200; font: 11px var(--mono); background: #000; color: #0f0; padding: 4px 6px; }

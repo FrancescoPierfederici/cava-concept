@@ -22,7 +22,12 @@ Brief generale dei gusti di Fra: ../prossimo-sito/BRIEF.md
 - [x] Loader nuovo: "Cava" sale da sotto (stessa posizione della scritta vera), barra sottile + contatore.
 - [x] Qualità adattiva: se fa meno di 45 fps per due misure di fila abbassa la risoluzione (fino a 0.7, poi
       spegne il bloom). ?fps nell'indirizzo mostra il contatore.
-- [ ] Prova su telefono vero (Fra) e push GitHub (serve ok)
+- [x] Vento iniziale rifatto: rumore rosa, raffiche lente, fischio lieve, entrata morbida.
+- [x] Frecce ↑ ↓ in basso a destra (capitolo precedente/successivo), nascoste nel finale.
+- [x] Telefono orizzontale sistemato (contatore in basso, testi compatti, finale a due colonne).
+      Test automatico su 9 schermi (telefoni, orizzontale, iPad, desktop): 0 problemi, 0 errori.
+- [x] README con "tutti i diritti riservati" + crediti. Pubblicato su GitHub Pages.
+- [ ] Prova su telefono vero (Fra)
 
 ## Decisioni aperte
 - Testi = BOZZA mia, da rivedere con Fra (aggiunto capitolo "02 Il taglio").
@@ -32,4 +37,4 @@ Brief generale dei gusti di Fra: ../prossimo-sito/BRIEF.md
 ## Come provarlo
 `npx http-server -p 5175 -c-1` nella cartella, poi http://localhost:5175
 Debug: http://localhost:5175/?p=0.5 salta a metà percorso (p da 0 a 1). ?fps = contatore prestazioni.
-Dal telefono (stessa wifi): http://192.168.1.53:5175/?fps
+Dal telefono (stessa wifi): http://<IP del PC>:5175/?fps

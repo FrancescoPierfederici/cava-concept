@@ -192,6 +192,23 @@ document.querySelector('[data-cta]').addEventListener('click', (e) => {
   lenis ? lenis.scrollTo(0, { duration: 3.2 }) : scrollTo(0, 0);
 });
 
+// ---------- frecce capitolo precedente / successivo ----------
+// Portano ai punti in cui ogni testo è fermo a schermo (le stesse "ancore" del volo).
+const stepBtns = [...document.querySelectorAll('.step')];
+const stops = () => { const max = document.documentElement.scrollHeight - innerHeight; return anchors.map((a) => a.sp * max); };
+function goStep(dir) {
+  const y = lenis ? lenis.targetScroll : scrollY, list = stops();
+  const to = dir > 0 ? list.find((v) => v > y + 8) : [...list].reverse().find((v) => v < y - 8);
+  if (to === undefined) return;
+  lenis ? lenis.scrollTo(to, { duration: 2.4, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) }) : scrollTo(0, to);
+}
+stepBtns.forEach((b) => b.addEventListener('click', () => goStep(+b.dataset.step)));
+function updateSteps() {
+  const y = scrollY, list = stops();
+  stepBtns[0].disabled = !(y > list[0] + 8);
+  stepBtns[1].disabled = !(y < list[list.length - 1] - 8);
+}
+
 // ---------- suono (spento di default) ----------
 const sound = createSound();
 const soundBtn = document.querySelector('.sound');
@@ -293,6 +310,7 @@ function frame(_, dtMs) {
   if (inRock) { hudLabel.textContent = 'Roccia sopra di te'; hudNum.textContent = fmt(76 - camera.position.y + 10 * smooth(FACE_Z, -330, camera.position.z)); }
   else { hudLabel.textContent = 'Quota'; hudNum.textContent = fmt(1100 + camera.position.y); }
   hudFill.style.transform = `scaleX(${t})`;
+  updateSteps();
   hint.style.opacity = String(Math.max(0, 1 - scrollY / (innerHeight * 0.12)));
   const mid = scrollY + innerHeight * 1.05;
   let ch = 0; sections.forEach((s) => { if (s.offsetTop <= mid) ch = +s.dataset.ch; });
